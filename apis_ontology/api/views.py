@@ -8,7 +8,7 @@ from apis_core.apis_metainfo.models import Uri
 from apis_core.apis_relations.models import TempTriple
 from django.contrib.postgres.expressions import ArraySubquery, Subquery
 from django.db.models import Case, F, Func, Max, Min, OuterRef, Q, Value, When
-from django.db.models.fields import CharField
+from django.db.models.fields import CharField, IntegerField
 from django.db.models.functions import Concat, JSONObject
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, pagination, permissions, viewsets
@@ -44,6 +44,71 @@ from .serializers import (
     WorkPreviewSerializer,
     get_work_type_data,
 )
+
+
+# Search result priority -> WorkType names (lower = first), see #411.
+# Types not listed are sorted last.
+WORK_TYPE_PRIORITY = {
+    1: [
+        "Roman",
+        "Erzählung",
+    ],
+    2: [
+        "Kinder- und Jugendbuch",
+        "Essay",
+        "Rede",
+        "Poetik-Vorlesung",
+        "Beitrag in Periodikum",
+    ],
+    3: [
+        "Lyrik",
+        "Drama",
+        "Hörspieldrehbuch",
+        "Filmdrehbuch, Filmvorlage",
+    ],
+    4: [
+        "Paratext",
+        "Hörspiel",
+        "Literatursendung",
+        "Übersetzung von Werken Frischmuths",
+        "Übersetzung von Werken anderer Autor:innen",
+        "Film",
+        "Interview",
+        "Korrespondenz",
+        "Nachdichtung von Barbara Frischmuth",
+        "Rezension",
+        "literarischer Sachtext",
+    ],
+    5: [
+        "Monografie",
+        "Sammelband",
+    ],
+    6: [
+        "Artikel",
+        "Journalartikel",
+        "Dissertation",
+        "Diplomarbeit",
+        "Hochschulschrift",
+        "wissenschaftlicher Beitrag",
+    ],
+    7: [
+        "anderweitige journalistische Rezeption",
+        "Besprechung",
+        "Ankündigung",
+        "Porträt",
+        "Bericht",
+        "Vorabdruck",
+    ],
+    8: [
+        "Musik",
+        "Kunstwerk",
+        "Drama-, Opernaufführung",
+        "produktive Rezeption",
+        "Hörspielübersetzung, Hörspielbearbeitung",
+        "religiöser Text",
+        "Nachschlagewerk",
+    ],
+}
 
 
 class WorkPreviewPagination(pagination.LimitOffsetPagination):
@@ -454,7 +519,16 @@ class WorkPreviewViewSet(viewsets.ReadOnlyModelViewSet):
                     ).values("year")[:1]
                 ),
             )
-            .order_by("title", "subtitle")
+            .annotate(
+                work_type_priority=Case(
+                    *[
+                        When(work_type_names__overlap=names, then=Value(prio))
+                        for prio, names in sorted(WORK_TYPE_PRIORITY.items())
+                    ],
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by(F("work_type_priority").asc(nulls_last=True), "title", "subtitle")
         )
 
         return works
