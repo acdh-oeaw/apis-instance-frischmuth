@@ -690,12 +690,24 @@ class WorkDetailViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             )
         )
 
+        held_physical_objects = (
+            PhysicalObject.objects.filter(
+                triple_set_from_obj__subj_id=OuterRef("pk"),
+                triple_set_from_obj__prop__name_forward__in=["holds or supports"],
+            )
+            .values(json=JSONObject(id="id", name="name"))
+            .order_by("name")
+        )
+
         related_physical_objects = (
             PhysicalObject.objects.filter(
                 triple_set_from_subj__obj_id=OuterRef("pk"),
                 triple_set_from_subj__prop__name_forward__in=["relates to"],
             )
-            .annotate(archive=Subquery(related_archive))
+            .annotate(
+                archive=Subquery(related_archive),
+                holds_or_supports=ArraySubquery(held_physical_objects),
+            )
             .values(
                 json=JSONObject(
                     id="id",
@@ -703,6 +715,7 @@ class WorkDetailViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
                     description="description",
                     vorlass_doc_reference="vorlass_doc_reference",
                     archive="archive",
+                    holds_or_supports="holds_or_supports",
                 )
             )
             .order_by("name")

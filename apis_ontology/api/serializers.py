@@ -307,6 +307,7 @@ class ArchiveDataSerializer(MarkdownSerializerMixin):
 
 class PhysicalObjectDataSerializer(MarkdownSerializerMixin):
     archive = ArchiveDataSerializer(required=False, allow_null=True)
+    holds_or_supports = NameAndIdSerializer(many=True, required=False, allow_empty=True)
 
     class Meta:
         model = PhysicalObject
