@@ -13,7 +13,7 @@ from django.contrib.postgres.search import (
     SearchVector,
     TrigramSimilarity,
 )
-from django.db.models import Func, Q
+from django.db.models import F, Func, Q
 from django.db.models.functions import Greatest
 from django.utils.translation import gettext_lazy as _
 
@@ -110,7 +110,7 @@ class WorkPreviewSearchFilter(django_filters.FilterSet):
                 ),
             )
             .filter(Q(search=search_query) | Q(similarity__gte=0.3))
-            .order_by("-rank")
+            .order_by(F("work_type_priority").asc(nulls_last=True), "-rank")
         )
         return results
 
